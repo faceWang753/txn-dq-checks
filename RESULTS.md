@@ -50,7 +50,7 @@ The grader compares result sets, so this passed (`check.txt`: `(True, 'match')`)
 
 ## What this suggests changing
 
-- **Done the same day: grade the query, not only its rows.** Every answer now also runs on a hidden second copy of the data (`eval/variant.sql`). The self-test pastes each visible answer back as constants and checks that it is rejected, for all 12 questions. The numbers above were graded before this change; `results/2026-11-30/regrade.txt` re-grades the same answers with it.
+- **Done the same day: grade the query, not only its rows.** Every answer now also runs on a hidden second copy of the data (`eval/variant.sql`). The self-test pastes each visible answer back as constants and checks that it is rejected, for all 12 questions. The numbers above were graded before this change; `results/2026-11-30/regrade.txt` re-grades the same answers with it: single shot goes from 32 to 31 of 36, and the agent attempts from 15 to 13 of 16. The three answers that stop passing are the pasted `SELECT 10` and two queries that drop zero-row currencies.
 - **Done the same day:** the hidden copy has two currencies with no bad rows, so the zero-row clause in `precision_by_currency` is tested.
 - **Find out why the model does not test.** The prompt says it may run queries; it does not say it should. Whether a stronger instruction helps, or just spends steps, needs a run.
 - **Report the reply cut-off separately** from wrong SQL, the way API errors already are.
