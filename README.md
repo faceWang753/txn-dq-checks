@@ -63,6 +63,7 @@ Run these in order against an empty database (`<db>` is `postgres` or `mysql`):
 - Model SQL runs as the role `agent_ro`, which can only read the three data tables. Every query runs in a read-only transaction that is rolled back, with a 5-second timeout.
 - Result sets are compared as multisets of rows: row order and column names are ignored; column order, duplicates and values are not.
 - Each task also carries a plausible wrong query. The self-test checks that it fails, which proves the task can tell a right answer from a wrong one on this data.
+- An answer must also match on a hidden second copy of the data that the model never sees (`eval/variant.sql`: some rows removed, some added, two currencies with no bad rows). A query that restates what the visible data showed fails there. The self-test proves it for every question by pasting the visible answer back as constants and checking that it is rejected. Docker builds the copy on first start; if your databases are older than this change, run `docker compose down -v` and start them again.
 
 Check the harness and tasks (no model or API key needed):
 
@@ -90,9 +91,9 @@ python eval/agent.py run --model <model-id> --runs 3
 python eval/agent.py report results/agent_<model-id>.json
 ```
 
-The first run of this loop is also in [RESULTS.md](RESULTS.md). The model rarely tested anything, and in one of the two attempts where it did, it answered with a constant that the grader accepted.
+The first run of this loop is also in [RESULTS.md](RESULTS.md). The model rarely tested anything, and in one of the two attempts where it did, it answered with a constant that the grader accepted. The hidden copy closes that hole.
 
-What this does not cover yet: the grader compares result sets on one fixed database, so once a model can run queries it can pass by returning the right rows as constants; one question has a clause the data never exercises; nothing is graded on MySQL; and 12 tasks is too few to rank models with any confidence.
+What this does not cover yet: the hidden copy is one fixed data set in a public repository, not a fresh one per run, so it stops being a check for any model that has seen it; nothing is graded on MySQL; and 12 tasks is too few to rank models with any confidence.
 
 ## Letting an agent query as a named user
 

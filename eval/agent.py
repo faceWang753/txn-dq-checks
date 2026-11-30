@@ -42,8 +42,9 @@ exactly one SQL query in a ```sql fenced block.
 
 - run: the query is executed read-only and you are shown its first rows, or its error. Use \
 it to look at the data or to test a draft.
-- answer: the query is your final answer. It is graded on its result set and you get no \
-feedback. It must be a single read-only SELECT that returns exactly the requested columns \
+- answer: the query is your final answer. It is run on this database and on a second copy \
+with different rows, and must be right on both, so it has to compute the answer rather than \
+state it. You get no feedback. It must be a single read-only SELECT that returns exactly the requested columns \
 in the requested order.
 
 You have at most {max_steps} steps in total, and the last one must be an answer."""
