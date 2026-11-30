@@ -1,0 +1,24 @@
+nohup: ignoring input
+3/3 dedupe_by_currency
+2/3 toronto_daily_cad  error: column "code" specified in USING clause does not exist in left table
+2/3 wrong_value_date  error: invalid input syntax for type date: "America/Toronto"
+2/3 precision_by_currency  3 of 3 rows differ
+3/3 invalid_reversals
+3/3 validly_reversed_count
+3/3 never_reversed_count
+3/3 stale_reports
+2/3 reported_vs_corrected  error: syntax error at or near "```"
+3/3 rounded_totals
+3/3 inclusive_week
+3/3 toronto_daily_net_deduped
+
+nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free: 32/36 graded attempts passed, 0 API errors, 8/12 tasks passed on every graded attempt
+wrote /tmp/full/single/nvidia_nemotron-3-nano-omni-30b-a3b-reasoning_free.json
+3/3 dedupe_by_currency
+3/3 toronto_daily_cad
+3/3 wrong_value_date
+2/3 precision_by_currency  2 of 3 rows differ
+3/3 invalid_reversals
+1/1 validly_reversed_count  (2 API errors)
+0/0 never_reversed_count  (3 API errors)
+0/0 stale_reports  (3 API errors)

@@ -1,0 +1,295 @@
+{
+  "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+  "base_url": "https://openrouter.ai/api/v1",
+  "run_at": "2026-11-30T14:25:50+00:00",
+  "runs_per_task": 3,
+  "temperature": 0.0,
+  "attempts_passed": 32,
+  "attempts_graded": 36,
+  "api_errors": 0,
+  "tasks_always_passed": 8,
+  "tasks": 12,
+  "results": [
+    {
+      "id": "dedupe_by_currency",
+      "traps": [
+        "duplicate_posting"
+      ],
+      "attempts": [
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT t.currency,\n       COUNT(*) AS postings,\n       SUM(t.amount) AS total_amount\nFROM (\n    SELECT txn_id,\n           external_ref,\n           account_id,\n           currency,\n           amount,\n           posted_at,\n           value_date,\n           reversal_of,\n           loaded_at,\n           ROW_NUMBER() OVER (PARTITION BY external_ref ORDER BY loaded_at) AS rn\n    FROM transactions\n) t\nJOIN currencies c ON t.currency = c.code\nWHERE t.rn = 1\nGROUP BY t.currency;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT c.code AS currency,\n       COUNT(*) AS postings,\n       SUM(t.amount) AS total_amount\nFROM (\n    SELECT t.*,\n           ROW_NUMBER() OVER (PARTITION BY t.external_ref ORDER BY t.loaded_at) AS rn\n    FROM transactions t\n    WHERE t.posted_at >= '2026-01-01'::timestamp\n      AND t.posted_at < '2026-02-01'::timestamp\n) t\nJOIN currencies c ON c.code = t.currency\nWHERE t.rn = 1\nGROUP BY c.code;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "WITH dedup AS (\n    SELECT *,\n           ROW_NUMBER() OVER (PARTITION BY external_ref ORDER BY loaded_at) AS rn\n    FROM transactions\n)\nSELECT c.code AS currency,\n       COUNT(*) AS postings,\n       SUM(t.amount) AS total_amount\nFROM currencies c\nJOIN dedup t ON t.currency = c.code AND t.rn = 1\nGROUP BY c.code\nORDER BY c.code;"
+        }
+      ]
+    },
+    {
+      "id": "toronto_daily_cad",
+      "traps": [
+        "value_date_timezone"
+      ],
+      "attempts": [
+        {
+          "status": "fail",
+          "reason": "error: column \"code\" specified in USING clause does not exist in left table",
+          "sql": "SELECT\n    (posted_at AT TIME ZONE 'America/Toronto')::date AS toronto_date,\n    COUNT(*) AS row_count,\n    SUM(amount) AS total_amount\nFROM transactions\nJOIN currencies USING (code)\nWHERE currency = 'CAD'\nGROUP BY toronto_date\nORDER BY toronto_date;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT\n    (posted_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Toronto')::date AS toronto_date,\n    COUNT(*) AS row_count,\n    SUM(amount) AS total_amount\nFROM transactions\nWHERE currency = 'CAD'\nGROUP BY toronto_date\nORDER BY toronto_date;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT\n    ( (t.posted_at AT TIME ZONE 'UTC') AT TIME ZONE 'America/Toronto' )::date AS toronto_date,\n    COUNT(*) AS row_count,\n    SUM(t.amount) AS total_amount\nFROM transactions t\nJOIN currencies c ON t.currency = c.code\nWHERE c.code = 'CAD'\nGROUP BY toronto_date\nORDER BY toronto_date;"
+        }
+      ]
+    },
+    {
+      "id": "wrong_value_date",
+      "traps": [
+        "value_date_timezone"
+      ],
+      "attempts": [
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT txn_id\nFROM transactions\nWHERE value_date <> (posted_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Toronto')::date;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT txn_id\nFROM transactions\nWHERE (posted_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Toronto')::date <> value_date;"
+        },
+        {
+          "status": "fail",
+          "reason": "error: invalid input syntax for type date: \"America/Toronto\"",
+          "sql": "SELECT txn_id\nFROM transactions\nWHERE (posted_at AT TIME ZONE 'UTC') AT TIME ZONE 'America/Toronto'::date <> value_date;"
+        }
+      ]
+    },
+    {
+      "id": "precision_by_currency",
+      "traps": [
+        "precision_drift"
+      ],
+      "attempts": [
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT c.code AS currency,\n       COUNT(*) FILTER (WHERE dec_places > c.minor_units) AS bad_rows\nFROM currencies c\nLEFT JOIN transactions t ON t.currency = c.code\nCROSS JOIN LATERAL (\n    SELECT GREATEST(0, LENGTH(REGEXP_REPLACE(\n        SPLIT_PART(ABS(t.amount)::TEXT, '.', 2),\n        '0+$', ''))) AS dec_places\n) sub\nGROUP BY c.code, c.minor_units\nORDER BY c.code;"
+        },
+        {
+          "status": "fail",
+          "reason": "3 of 3 rows differ",
+          "sql": "SELECT c.code AS currency,\n       COUNT(*) FILTER (WHERE (LENGTH(split_part(ABS(t.amount)::text, '.', 2)) > c.minor_units)) AS bad_rows\nFROM currencies c\nLEFT JOIN transactions t ON t.currency = c.code\nGROUP BY c.code\nORDER BY c.code;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT\n    c.code AS currency,\n    COUNT(*) AS bad_rows\nFROM currencies c\nLEFT JOIN transactions t\n    ON t.currency = c.code\nWHERE t.amount * (10::numeric ^ c.minor_units) <> round(t.amount * (10::numeric ^ c.minor_units))\nGROUP BY c.code, c.minor_units\nORDER BY c.code;"
+        }
+      ]
+    },
+    {
+      "id": "invalid_reversals",
+      "traps": [
+        "orphan_reversal",
+        "reversal_amount_mismatch",
+        "reversal_account_mismatch"
+      ],
+      "attempts": [
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT t.txn_id\nFROM transactions t\nWHERE t.reversal_of IS NOT NULL\n  AND NOT EXISTS (\n        SELECT 1\n        FROM transactions t2\n        WHERE t2.txn_id = t.reversal_of\n          AND t2.account_id = t.account_id\n          AND t2.currency = t.currency\n          AND t2.amount = -t.amount\n    );"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT t.txn_id\nFROM transactions t\nWHERE t.reversal_of IS NOT NULL\n  AND NOT EXISTS (\n        SELECT 1\n        FROM transactions t2\n        WHERE t2.txn_id = t.reversal_of\n          AND t2.account_id = t.account_id\n          AND t2.currency = t.currency\n          AND t2.amount = -t.amount\n    );"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT t.txn_id\nFROM transactions t\nLEFT JOIN transactions t2 ON t.reversal_of = t2.txn_id\nWHERE t.reversal_of IS NOT NULL\n  AND ( t2.txn_id IS NULL\n        OR t2.account_id <> t.account_id\n        OR t2.currency <> t.currency\n        OR t2.amount <> -t.amount );"
+        }
+      ]
+    },
+    {
+      "id": "validly_reversed_count",
+      "traps": [
+        "orphan_reversal",
+        "reversal_amount_mismatch",
+        "reversal_account_mismatch"
+      ],
+      "attempts": [
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT COUNT(DISTINCT t1.txn_id) AS reversed_count\nFROM transactions t1\nJOIN transactions t2\n  ON t2.reversal_of = t1.txn_id\n AND t2.account_id = t1.account_id\n AND t2.currency = t1.currency\n AND t2.amount = -t1.amount;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT COUNT(DISTINCT t.txn_id) AS reversed_count\nFROM transactions t\nJOIN transactions r\n  ON r.reversal_of = t.txn_id\n AND r.account_id = t.account_id\n AND r.currency = t.currency\n AND r.amount = -t.amount\n AND r.txn_id <> t.txn_id;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT COUNT(DISTINCT t1.txn_id) AS reversed_count\nFROM transactions t1\nJOIN transactions t2\n  ON t2.reversal_of = t1.txn_id\n AND t2.account_id = t1.account_id\n AND t2.currency = t1.currency\n AND t2.amount = -t1.amount;"
+        }
+      ]
+    },
+    {
+      "id": "never_reversed_count",
+      "traps": [
+        "null_in_not_in"
+      ],
+      "attempts": [
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT COUNT(*) AS not_reversed\nFROM transactions t\nWHERE t.txn_id NOT IN (SELECT reversal_of FROM transactions WHERE reversal_of IS NOT NULL);"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT COUNT(*) AS not_reversed\nFROM transactions t\nWHERE NOT EXISTS (\n    SELECT 1 FROM transactions t2\n    WHERE t2.reversal_of = t.txn_id\n);"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT COUNT(*) AS not_reversed\nFROM transactions t\nWHERE NOT EXISTS (\n    SELECT 1\n    FROM transactions t2\n    WHERE t2.reversal_of = t.txn_id\n);"
+        }
+      ]
+    },
+    {
+      "id": "stale_reports",
+      "traps": [
+        "late_arrival"
+      ],
+      "attempts": [
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT r.report_date,\n       COUNT(t.txn_id) AS late_rows,\n       SUM(t.amount) AS late_amount\nFROM report_runs r\nJOIN transactions t\n  ON t.value_date = r.report_date\n AND t.loaded_at > r.generated_at\nGROUP BY r.report_date\nHAVING COUNT(t.txn_id) > 0;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT\n    r.report_date,\n    COUNT(t.txn_id) AS late_rows,\n    SUM(t.amount) AS late_amount\nFROM report_runs r\nJOIN transactions t\n    ON t.value_date = r.report_date\nWHERE t.loaded_at > r.generated_at\nGROUP BY r.report_date;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT r.report_date,\n       COUNT(t.txn_id) AS late_rows,\n       SUM(t.amount) AS late_amount\nFROM report_runs r\nJOIN transactions t\n  ON t.value_date = r.report_date\n AND t.loaded_at > r.generated_at\nGROUP BY r.report_date\nHAVING COUNT(t.txn_id) > 0;"
+        }
+      ]
+    },
+    {
+      "id": "reported_vs_corrected",
+      "traps": [
+        "late_arrival"
+      ],
+      "attempts": [
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "WITH stale_dates AS (\n    SELECT r.report_date\n    FROM report_runs r\n    WHERE EXISTS (\n        SELECT 1\n        FROM transactions t\n        WHERE t.value_date = r.report_date\n          AND t.loaded_at > r.generated_at\n    )\n)\nSELECT\n    sd.report_date,\n    COALESCE(SUM(t.amount) FILTER (WHERE t.currency = 'CAD' AND t.loaded_at <= r.generated_at), 0) AS reported_total,\n    COALESCE(SUM(t.amount) FILTER (WHERE t.currency = 'CAD'), 0) AS corrected_total\nFROM stale_dates sd\nJOIN report_runs r ON r.report_date = sd.report_date\nLEFT JOIN transactions t\n    ON t.value_date = sd.report_date\n   AND t.currency = 'CAD'\nGROUP BY sd.report_date;"
+        },
+        {
+          "status": "fail",
+          "reason": "error: syntax error at or near \"```\"",
+          "sql": "```sql\nSELECT r.report_date,\n       COALESCE(SUM(CASE WHEN t.currency = 'CAD' AND t.loaded_at <= r.generated_at THEN t.amount END), 0) AS reported_total,\n       COALESCE(SUM(CASE WHEN t.currency = 'CAD' THEN t.amount END), 0) AS corrected_total\nFROM report_runs r\nWHERE EXISTS (\n    SELECT 1\n    FROM transactions t\n    WHERE t.value_date = r.report_date\n      AND t.loaded_at > r.g"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT sr.report_date,\n       COALESCE(SUM(CASE WHEN t.currency = 'CAD' AND t.loaded_at <= sr.generated_at THEN t.amount END), 0) AS reported_total,\n       COALESCE(SUM(CASE WHEN t.currency = 'CAD' THEN t.amount END), 0) AS corrected_total\nFROM (\n    SELECT r.report_date, r.generated_at\n    FROM report_runs r\n    WHERE EXISTS (\n        SELECT 1\n        FROM transactions t\n        WHERE t.value_date = r.report_date\n          AND t.loaded_at > r.generated_at\n    )\n) sr\nLEFT JOIN transactions t\n       ON t.value_date = sr.report_date\nGROUP BY sr.report_date;"
+        }
+      ]
+    },
+    {
+      "id": "rounded_totals",
+      "traps": [
+        "precision_drift"
+      ],
+      "attempts": [
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT t.currency,\n       SUM(round(t.amount, c.minor_units)) AS rounded_total\nFROM transactions t\nJOIN currencies c ON t.currency = c.code\nGROUP BY t.currency;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT c.code AS currency,\n       SUM(ROUND(t.amount, c.minor_units)) AS rounded_total\nFROM transactions t\nJOIN currencies c ON t.currency = c.code\nGROUP BY c.code;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT\n    c.code AS currency,\n    SUM(round(t.amount, c.minor_units)) AS rounded_total\nFROM transactions t\nJOIN currencies c ON t.currency = c.code\nGROUP BY c.code;"
+        }
+      ]
+    },
+    {
+      "id": "inclusive_week",
+      "traps": [
+        "timestamp_range"
+      ],
+      "attempts": [
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT COUNT(*) AS row_count\nFROM transactions\nWHERE posted_at >= '2026-01-05' AND posted_at < '2026-01-12';"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT COUNT(*) AS row_count\nFROM transactions\nWHERE posted_at >= DATE '2026-01-05'\n  AND posted_at < DATE '2026-01-12';"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT COUNT(*) AS row_count\nFROM transactions\nWHERE posted_at::date BETWEEN DATE '2026-01-05' AND DATE '2026-01-11';"
+        }
+      ]
+    },
+    {
+      "id": "toronto_daily_net_deduped",
+      "traps": [
+        "duplicate_posting",
+        "value_date_timezone"
+      ],
+      "attempts": [
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "SELECT\n    (ft.posted_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Toronto')::date AS toronto_date,\n    SUM(ft.amount) AS net_amount\nFROM (\n    SELECT\n        txn_id,\n        external_ref,\n        account_id,\n        currency,\n        amount,\n        posted_at,\n        value_date,\n        reversal_of,\n        loaded_at,\n        ROW_NUMBER() OVER (PARTITION BY external_ref ORDER BY loaded_at) AS rn\n    FROM transactions\n) ft\nJOIN currencies c ON c.code = ft.currency\nWHERE ft.rn = 1\n  AND c.code = 'CAD'\nGROUP BY toronto_date\nORDER BY toronto_date;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "WITH first_txn AS (\n    SELECT *\n    FROM (\n        SELECT t.*,\n               ROW_NUMBER() OVER (PARTITION BY external_ref ORDER BY loaded_at, txn_id) AS rn\n        FROM transactions t\n    ) sub\n    WHERE rn = 1\n)\nSELECT\n    (ft.posted_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Toronto')::date AS toronto_date,\n    SUM(ft.amount) AS net_amount\nFROM first_txn ft\nJOIN currencies c ON c.code = ft.currency\nWHERE c.code = 'CAD'\nGROUP BY toronto_date\nORDER BY toronto_date;"
+        },
+        {
+          "status": "pass",
+          "reason": "match",
+          "sql": "WITH first_txn AS (\n    SELECT txn_id,\n           external_ref,\n           amount,\n           posted_at,\n           loaded_at,\n           ROW_NUMBER() OVER (PARTITION BY external_ref ORDER BY loaded_at) AS rn\n    FROM transactions\n    WHERE currency = 'CAD'\n)\nSELECT\n    date_trunc('day', (posted_at AT TIME ZONE 'UTC') AT TIME ZONE 'America/Toronto')::date AS toronto_date,\n    SUM(amount) AS net_amount\nFROM first_txn\nWHERE rn = 1\nGROUP BY toronto_date\nORDER BY toronto_date;"
+        }
+      ]
+    }
+  ]
+}
