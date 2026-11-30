@@ -80,7 +80,19 @@ Results are written to `results/<model-id>.json` with the SQL the model wrote fo
 
 First results for two open-weight models, with the queries that failed and why, are in [RESULTS.md](RESULTS.md).
 
-What this does not cover yet: the model gets one attempt per question with the schema in the prompt and cannot explore the database; nothing is graded on MySQL; and 12 tasks is too few to rank models with any confidence.
+Let a model test its query before it answers. Same questions, role and grader; every step goes to a trace file:
+
+```bash
+python eval/agent.py run --model <model-id> --runs 3
+```
+
+```bash
+python eval/agent.py report results/agent_<model-id>.json
+```
+
+The first run of this loop is also in [RESULTS.md](RESULTS.md). The model rarely tested anything, and in one of the two attempts where it did, it answered with a constant that the grader accepted.
+
+What this does not cover yet: the grader compares result sets on one fixed database, so once a model can run queries it can pass by returning the right rows as constants; one question has a clause the data never exercises; nothing is graded on MySQL; and 12 tasks is too few to rank models with any confidence.
 
 ## Letting an agent query as a named user
 
