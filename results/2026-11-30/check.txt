@@ -1,0 +1,14 @@
+3/3 wrong_value_date
+2/3 precision_by_currency  2 of 3 rows differ
+3/3 invalid_reversals
+1/1 validly_reversed_count  (2 API errors)
+0/0 never_reversed_count  (3 API errors)
+0/0 stale_reports  (3 API errors)
+single
+traces
+REF
+CAD|2
+JPY|2
+USD|1
+CONST
+(True, 'match')
