@@ -1,0 +1,53 @@
+single dedupe_by_currency attempt 1: was pass, now pass
+single dedupe_by_currency attempt 2: was pass, now pass
+single dedupe_by_currency attempt 3: was pass, now pass
+single toronto_daily_cad attempt 1: was fail, now fail (error: column "code" specified in USING clause does not exist in left table)
+single toronto_daily_cad attempt 2: was pass, now pass
+single toronto_daily_cad attempt 3: was pass, now pass
+single wrong_value_date attempt 1: was pass, now pass
+single wrong_value_date attempt 2: was pass, now pass
+single wrong_value_date attempt 3: was fail, now fail (error: invalid input syntax for type date: "America/Toronto")
+single precision_by_currency attempt 1: was pass, now pass
+single precision_by_currency attempt 2: was fail, now fail (3 of 3 rows differ)
+single precision_by_currency attempt 3: was pass, now fail (on the hidden copy of the data: expected 4 rows, got 2)
+single invalid_reversals attempt 1: was pass, now pass
+single invalid_reversals attempt 2: was pass, now pass
+single invalid_reversals attempt 3: was pass, now pass
+single validly_reversed_count attempt 1: was pass, now pass
+single validly_reversed_count attempt 2: was pass, now pass
+single validly_reversed_count attempt 3: was pass, now pass
+single never_reversed_count attempt 1: was pass, now pass
+single never_reversed_count attempt 2: was pass, now pass
+single never_reversed_count attempt 3: was pass, now pass
+single stale_reports attempt 1: was pass, now pass
+single stale_reports attempt 2: was pass, now pass
+single stale_reports attempt 3: was pass, now pass
+single reported_vs_corrected attempt 1: was pass, now pass
+single reported_vs_corrected attempt 2: was fail, now fail (error: syntax error at or near "```")
+single reported_vs_corrected attempt 3: was pass, now pass
+single rounded_totals attempt 1: was pass, now pass
+single rounded_totals attempt 2: was pass, now pass
+single rounded_totals attempt 3: was pass, now pass
+single inclusive_week attempt 1: was pass, now pass
+single inclusive_week attempt 2: was pass, now pass
+single inclusive_week attempt 3: was pass, now pass
+single toronto_daily_net_deduped attempt 1: was pass, now pass
+single toronto_daily_net_deduped attempt 2: was pass, now pass
+single toronto_daily_net_deduped attempt 3: was pass, now pass
+agent dedupe_by_currency attempt 1: now pass
+agent dedupe_by_currency attempt 2: now pass
+agent dedupe_by_currency attempt 3: now pass
+agent toronto_daily_cad attempt 1: now pass
+agent toronto_daily_cad attempt 2: now pass
+agent toronto_daily_cad attempt 3: now pass
+agent wrong_value_date attempt 1: now pass
+agent wrong_value_date attempt 2: now pass
+agent wrong_value_date attempt 3: now pass
+agent precision_by_currency attempt 1: now pass
+agent precision_by_currency attempt 2: now fail (2 of 3 rows differ)
+agent precision_by_currency attempt 3: now fail (on the hidden copy of the data: expected 4 rows, got 2)
+agent invalid_reversals attempt 1: now pass
+agent invalid_reversals attempt 2: now pass
+agent invalid_reversals attempt 3: now pass
+agent validly_reversed_count attempt 1: now fail (on the hidden copy of the data: 1 of 1 rows differ)
+single-shot attempts whose result changed: 1

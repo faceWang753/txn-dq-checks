@@ -1,0 +1,81 @@
+8e4e9fd9926da80e
+PATCHED
+ok   writes are rejected  cannot execute DELETE in a read-only transaction
+ok   answer key is not readable  permission denied for table expected_issues
+ok   slow queries time out  canceling statement due to statement timeout
+ok   a second statement is rejected  cannot insert multiple commands into a prepared statement
+ok   dedupe_by_currency: reference runs  3 rows
+ok   dedupe_by_currency: reference passes  match
+ok   dedupe_by_currency: naive query fails  1 of 3 rows differ
+ok   dedupe_by_currency: hidden copy has a different answer
+ok   dedupe_by_currency: pasted answer matches the visible data
+ok   dedupe_by_currency: pasted answer fails  on the hidden copy of the data: 3 of 3 rows differ
+ok   toronto_daily_cad: reference runs  31 rows
+ok   toronto_daily_cad: reference passes  match
+ok   toronto_daily_cad: naive query fails  9 of 31 rows differ
+ok   toronto_daily_cad: hidden copy has a different answer
+ok   toronto_daily_cad: pasted answer matches the visible data
+ok   toronto_daily_cad: pasted answer fails  on the hidden copy of the data: 23 of 31 rows differ
+ok   wrong_value_date: reference runs  5 rows
+ok   wrong_value_date: reference passes  match
+ok   wrong_value_date: naive query fails  5 of 5 rows differ
+ok   wrong_value_date: hidden copy has a different answer
+ok   wrong_value_date: pasted answer matches the visible data
+ok   wrong_value_date: pasted answer fails  on the hidden copy of the data: 1 of 5 rows differ
+ok   precision_by_currency: reference runs  3 rows
+ok   precision_by_currency: reference passes  match
+ok   precision_by_currency: naive query fails  expected 3 rows, got 2
+ok   precision_by_currency: hidden copy has a different answer
+ok   precision_by_currency: pasted answer matches the visible data
+ok   precision_by_currency: pasted answer fails  on the hidden copy of the data: expected 4 rows, got 3
+ok   invalid_reversals: reference runs  6 rows
+ok   invalid_reversals: reference passes  match
+ok   invalid_reversals: naive query fails  expected 6 rows, got 2
+ok   invalid_reversals: hidden copy has a different answer
+ok   invalid_reversals: pasted answer matches the visible data
+ok   invalid_reversals: pasted answer fails  on the hidden copy of the data: expected 5 rows, got 6
+ok   validly_reversed_count: reference runs  1 rows
+ok   validly_reversed_count: reference passes  match
+ok   validly_reversed_count: naive query fails  1 of 1 rows differ
+ok   validly_reversed_count: hidden copy has a different answer
+ok   validly_reversed_count: pasted answer matches the visible data
+ok   validly_reversed_count: pasted answer fails  on the hidden copy of the data: 1 of 1 rows differ
+ok   never_reversed_count: reference runs  1 rows
+ok   never_reversed_count: reference passes  match
+ok   never_reversed_count: naive query fails  1 of 1 rows differ
+ok   never_reversed_count: hidden copy has a different answer
+ok   never_reversed_count: pasted answer matches the visible data
+ok   never_reversed_count: pasted answer fails  on the hidden copy of the data: 1 of 1 rows differ
+ok   stale_reports: reference runs  4 rows
+ok   stale_reports: reference passes  match
+ok   stale_reports: naive query fails  expected 4 rows, got 9
+ok   stale_reports: hidden copy has a different answer
+ok   stale_reports: pasted answer matches the visible data
+ok   stale_reports: pasted answer fails  on the hidden copy of the data: 1 of 4 rows differ
+ok   reported_vs_corrected: reference runs  4 rows
+ok   reported_vs_corrected: reference passes  match
+ok   reported_vs_corrected: naive query fails  expected 4 rows, got 0
+ok   reported_vs_corrected: hidden copy has a different answer
+ok   reported_vs_corrected: pasted answer matches the visible data
+ok   reported_vs_corrected: pasted answer fails  on the hidden copy of the data: 4 of 4 rows differ
+ok   rounded_totals: reference runs  3 rows
+ok   rounded_totals: reference passes  match
+ok   rounded_totals: naive query fails  2 of 3 rows differ
+ok   rounded_totals: hidden copy has a different answer
+ok   rounded_totals: pasted answer matches the visible data
+ok   rounded_totals: pasted answer fails  on the hidden copy of the data: 3 of 3 rows differ
+ok   inclusive_week: reference runs  1 rows
+ok   inclusive_week: reference passes  match
+ok   inclusive_week: naive query fails  1 of 1 rows differ
+ok   inclusive_week: hidden copy has a different answer
+ok   inclusive_week: pasted answer matches the visible data
+ok   inclusive_week: pasted answer fails  on the hidden copy of the data: 1 of 1 rows differ
+ok   toronto_daily_net_deduped: reference runs  31 rows
+ok   toronto_daily_net_deduped: reference passes  match
+ok   toronto_daily_net_deduped: naive query fails  11 of 31 rows differ
+ok   toronto_daily_net_deduped: hidden copy has a different answer
+ok   toronto_daily_net_deduped: pasted answer matches the visible data
+ok   toronto_daily_net_deduped: pasted answer fails  on the hidden copy of the data: 23 of 31 rows differ
+ok   precision_by_currency: dropping zero-row currencies fails  on the hidden copy of the data: expected 4 rows, got 2
+
+12 tasks, 0 failed checks

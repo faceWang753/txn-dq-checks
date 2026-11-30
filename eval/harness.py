@@ -7,6 +7,10 @@ A candidate query is run as the read-only role `agent_ro` inside a transaction t
 is always rolled back, with a statement timeout. Its result set is compared with the
 reference query's result set as a multiset of rows: row order and column names are
 ignored, column order and duplicates are not.
+
+An answer has to match twice: on the database the model can see, and on a hidden copy
+with different rows (eval/variant.sql). Comparing rows on one fixed database cannot tell
+a query from a pasted result; the second copy can.
 """
 
 import argparse
@@ -27,6 +31,9 @@ import psycopg
 from tasks import SCHEMA_DOC, TASKS
 
 DSN = os.environ.get("AGENT_DSN", "postgresql://agent_ro:localdev@localhost:5432/txn_dq")
+# The hidden copy. Nothing a model writes runs here except its final answer.
+HIDDEN_DSN = os.environ.get("AGENT_HIDDEN_DSN", "postgresql://agent_ro:localdev@localhost:5432/txn_dq_b")
+ON_HIDDEN = "on the hidden copy of the data: "
 TIMEOUT_MS = 5000
 MAX_ROWS = 10000
 MAX_TRIES = 6                                   # per model call, with backoff
@@ -40,13 +47,13 @@ SYSTEM_PROMPT = (
 )
 
 
-def run_sql(sql):
+def run_sql(sql, dsn=DSN):
     """Return (rows, error). Exactly one of the two is None."""
     sql = sql.strip().rstrip(";").strip()
     if not sql:
         return None, "empty query"
     try:
-        with psycopg.connect(DSN) as conn:
+        with psycopg.connect(dsn) as conn:
             try:
                 with conn.cursor() as cur:
                     cur.execute("SET TRANSACTION READ ONLY")
@@ -92,13 +99,49 @@ def compare(expected, actual):
 
 
 def grade(task, candidate_sql):
-    expected, err = run_sql(task["reference"])
-    if err:
-        raise RuntimeError(f"reference query for {task['id']} failed: {err}")
-    actual, err = run_sql(candidate_sql)
-    if err:
-        return False, f"error: {err}"
-    return compare(expected, actual)
+    """Pass only if the candidate matches the reference on the visible data and on the hidden copy."""
+    for dsn, where in ((DSN, ""), (HIDDEN_DSN, ON_HIDDEN)):
+        expected, err = run_sql(task["reference"], dsn)
+        if err:
+            raise RuntimeError(f"reference query for {task['id']} failed: {err}")
+        actual, err = run_sql(candidate_sql, dsn)
+        if err:
+            return False, f"{where}error: {err}"
+        passed, reason = compare(expected, actual)
+        if not passed:
+            return False, where + reason
+    return True, "match"
+
+
+def as_constants(rows):
+    """A query that returns exactly these rows as literals, computing nothing."""
+    def literal(value):
+        if value is None:
+            return "NULL"
+        if isinstance(value, bool):
+            return "TRUE" if value else "FALSE"
+        if isinstance(value, (int, Decimal)):
+            return str(value)
+        if isinstance(value, datetime):
+            return f"TIMESTAMP '{value.isoformat(sep=' ')}'"
+        if isinstance(value, date):
+            return f"DATE '{value.isoformat()}'"
+        return "'" + str(value).replace("'", "''") + "'"
+
+    return ("SELECT * FROM (VALUES "
+            + ", ".join("(" + ", ".join(literal(v) for v in row) + ")" for row in rows)
+            + ") AS pasted")
+
+
+# Written by a model on 30 November 2026. It ignores "include currencies with zero such
+# rows", and passed while every currency in the data had a bad row.
+DROPS_ZERO_ROWS = """
+    SELECT c.code AS currency, COUNT(*) AS bad_rows
+    FROM currencies c
+    LEFT JOIN transactions t ON t.currency = c.code
+    WHERE t.txn_id IS NOT NULL AND t.amount <> round(t.amount, c.minor_units)
+    GROUP BY c.code
+"""
 
 
 def extract_sql(text):
@@ -164,12 +207,27 @@ def cmd_selftest(_args):
     for task in TASKS:
         rows, err = run_sql(task["reference"])
         check(f"{task['id']}: reference runs", err is None and len(rows) > 0, err or f"{len(rows)} rows")
-        if err:
+        if err or not rows:
             continue
         passed, reason = grade(task, task["reference"])
         check(f"{task['id']}: reference passes", passed, reason)
         passed, reason = grade(task, task["naive"])
         check(f"{task['id']}: naive query fails", not passed, reason)
+        hidden_rows, err = run_sql(task["reference"], HIDDEN_DSN)
+        check(f"{task['id']}: hidden copy has a different answer",
+              err is None and not compare(rows, hidden_rows)[0], err or "")
+        # The visible answer pasted back as constants: the right rows here, nothing computed.
+        pasted = as_constants(rows)
+        actual, err = run_sql(pasted)
+        check(f"{task['id']}: pasted answer matches the visible data",
+              err is None and compare(rows, actual)[0], err or "")
+        passed, reason = grade(task, pasted)
+        check(f"{task['id']}: pasted answer fails", not passed and reason.startswith(ON_HIDDEN), reason)
+
+    task = next(t for t in TASKS if t["id"] == "precision_by_currency")
+    passed, reason = grade(task, DROPS_ZERO_ROWS)
+    check("precision_by_currency: dropping zero-row currencies fails",
+          not passed and reason.startswith(ON_HIDDEN), reason)
 
     print(f"\n{len(TASKS)} tasks, {len(failures)} failed checks")
     return 1 if failures else 0
